@@ -21,15 +21,19 @@ class ClientOnboardingTest extends TestCase
             ->assertDontSee('/admin/login');
     }
 
-    public function test_valid_onboarding_creates_unapproved_client_and_triggers_admin_alert(): void
+    public function test_valid_onboarding_creates_pending_client_and_redirects_to_payment_step(): void
     {
-        config()->set('services.admin_alert.phone', '919111111111');
-        config()->set('services.admin_alert.phone_id', '999888777');
-        config()->set('services.admin_alert.token', 'system_token_xyz');
-        config()->set('services.admin_alert.version', 'v25.0');
+        config()->set('services.razorpay.key_id', 'rzp_test_key');
+        config()->set('services.razorpay.key_secret', 'rzp_test_secret');
+        config()->set('services.razorpay.price_pro', 99900);
 
         Http::fake([
-            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.onboarding']]], 200),
+            'https://api.razorpay.com/v1/orders' => Http::response([
+                'id' => 'order_OnboardingPro01',
+                'amount' => 99900,
+                'currency' => 'INR',
+                'status' => 'created',
+            ], 200),
         ]);
 
         // Attempt mass-assignment / privilege escalation fields
@@ -42,6 +46,7 @@ class ClientOnboardingTest extends TestCase
             'wa_permanent_token' => 'EAA_tenant_token',
             'plan_name' => 'pro',
             'is_approved' => true,
+            'payment_status' => 'paid',
             'plan_expires_at' => now()->addYear()->toDateTimeString(),
             'expiry_alert_sent' => true,
             'wa_verify_token' => 'attacker_token',
@@ -56,34 +61,18 @@ class ClientOnboardingTest extends TestCase
 
         // Security fields must be forced server-side
         $this->assertFalse($client->is_approved);
+        $this->assertSame('pending', $client->payment_status);
+        $this->assertSame('order_OnboardingPro01', $client->razorpay_order_id);
         $this->assertNull($client->plan_expires_at);
         $this->assertFalse($client->expiry_alert_sent);
         $this->assertNotSame('attacker_token', $client->wa_verify_token);
         $this->assertSame(24, strlen($client->wa_verify_token));
 
-        // Admin alert sent via Meta Graph API v25.0
-        Http::assertSentCount(1);
-        Http::assertSent(function ($request) {
-            $body = $request['text']['body'] ?? '';
-
-            return $request->url() === 'https://graph.facebook.com/v25.0/999888777/messages'
-                && $request->hasHeader('Authorization', 'Bearer system_token_xyz')
-                && ($request['to'] ?? null) === '919111111111'
-                && str_contains($body, 'Naya client signup hua hai: Karan Kart (919876543210), Plan: pro.')
-                && str_contains($body, 'Admin panel se review karke Approve karein.');
-        });
-
-        // Follow redirect to verify success screen shows webhook URL and verify token without admin links
-        $response->assertRedirect(route('onboarding.create'))
-            ->assertSessionHas('success', 'Request submitted! Verification & approval ke baad aapka bot activate ho jayega.')
-            ->assertSessionHas('onboarding_webhook_url', url('/api/webhook/whatsapp/' . $client->id))
-            ->assertSessionHas('onboarding_verify_token', $client->wa_verify_token);
-
-        $this->get('/onboarding')
-            ->assertOk()
-            ->assertSee('Request submitted! Verification &amp; approval ke baad aapka bot activate ho jayega.', false)
-            ->assertSee(url('/api/webhook/whatsapp/' . $client->id))
-            ->assertSee($client->wa_verify_token)
+        $response->assertOk()
+            ->assertSee('Complete Your Payment')
+            ->assertSee('999')
+            ->assertDontSee($client->wa_verify_token)
+            ->assertDontSee('/api/webhook/whatsapp/' . $client->id)
             ->assertDontSee('/admin/');
     }
 

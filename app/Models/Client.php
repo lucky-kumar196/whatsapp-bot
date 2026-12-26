@@ -21,6 +21,9 @@ class Client extends Model
         'plan_name',
         'plan_expires_at',
         'expiry_alert_sent',
+        'razorpay_order_id',
+        'razorpay_payment_id',
+        'payment_status',
     ];
 
     protected $hidden = [

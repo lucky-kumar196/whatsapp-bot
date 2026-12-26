@@ -295,8 +295,8 @@
                         <div>
                             <label for="plan_name">Select Plan <span class="req">*</span></label>
                             <select id="plan_name" name="plan_name" required>
-                                <option value="basic" @selected(old('plan_name', 'basic') === 'basic')>Basic Plan</option>
-                                <option value="pro" @selected(old('plan_name') === 'pro')>Pro Plan</option>
+                                <option value="basic" @selected(old('plan_name', 'basic') === 'basic')>Basic Plan — &#8377;{{ number_format((int) config('services.razorpay.price_basic', 49900) / 100, 0) }} / 30 days</option>
+                                <option value="pro" @selected(old('plan_name') === 'pro')>Pro Plan — &#8377;{{ number_format((int) config('services.razorpay.price_pro', 99900) / 100, 0) }} / 30 days</option>
                             </select>
                         </div>
                     </div>
@@ -327,8 +327,8 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-primary">Submit Onboarding Request</button>
-                    <p class="note">Webhook URL aur Verify Token submission ke turant baad generate ho jayenge.</p>
+                    <button type="submit" class="btn btn-primary">Continue to Payment</button>
+                    <p class="note">Payment verify hone ke baad aapka bot activate hoga aur Webhook URL &amp; Verify Token unlock honge.</p>
                 </form>
             @endif
         </div>

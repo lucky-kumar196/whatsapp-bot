@@ -54,4 +54,11 @@ return [
         'password' => env('ADMIN_PANEL_PASSWORD'),
     ],
 
+    'razorpay' => [
+        'key_id' => env('RAZORPAY_KEY_ID'),
+        'key_secret' => env('RAZORPAY_KEY_SECRET'),
+        'price_basic' => (int) env('RAZORPAY_PRICE_BASIC', 49900),
+        'price_pro' => (int) env('RAZORPAY_PRICE_PRO', 99900),
+    ],
+
 ];

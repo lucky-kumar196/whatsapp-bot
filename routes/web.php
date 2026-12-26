@@ -9,9 +9,10 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-// Public client self-signup onboarding routes
+// Public client self-signup onboarding & payment verification routes
 Route::get('/onboarding', [ClientOnboardingController::class, 'create'])->name('onboarding.create');
 Route::post('/onboarding', [ClientOnboardingController::class, 'store'])->middleware('throttle:5,1')->name('onboarding.store');
+Route::post('/onboarding/verify-payment', [ClientOnboardingController::class, 'verifyPayment'])->middleware('throttle:10,1')->name('onboarding.verify-payment');
 
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
