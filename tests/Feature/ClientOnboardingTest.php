@@ -18,22 +18,19 @@ class ClientOnboardingTest extends TestCase
         $response->assertOk()
             ->assertSee('Apna Store Onboard Karein')
             ->assertDontSee('/admin/clients')
-            ->assertDontSee('/admin/login');
+            ->assertDontSee('/admin/login')
+            ->assertDontSee('razorpay', false);
     }
 
-    public function test_valid_onboarding_creates_pending_client_and_redirects_to_payment_step(): void
+    public function test_valid_onboarding_saves_client_and_shows_confirmation_screen(): void
     {
-        config()->set('services.razorpay.key_id', 'rzp_test_key');
-        config()->set('services.razorpay.key_secret', 'rzp_test_secret');
-        config()->set('services.razorpay.price_pro', 99900);
+        config()->set('services.admin_alert.phone', '919111111111');
+        config()->set('services.admin_alert.phone_id', '999888777');
+        config()->set('services.admin_alert.token', 'system_token_xyz');
+        config()->set('services.admin_alert.version', 'v25.0');
 
         Http::fake([
-            'https://api.razorpay.com/v1/orders' => Http::response([
-                'id' => 'order_OnboardingPro01',
-                'amount' => 99900,
-                'currency' => 'INR',
-                'status' => 'created',
-            ], 200),
+            'https://graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.onboard']]], 200),
         ]);
 
         // Attempt mass-assignment / privilege escalation fields
@@ -61,19 +58,35 @@ class ClientOnboardingTest extends TestCase
 
         // Security fields must be forced server-side
         $this->assertFalse($client->is_approved);
-        $this->assertSame('pending', $client->payment_status);
-        $this->assertSame('order_OnboardingPro01', $client->razorpay_order_id);
+        $this->assertSame('autopay_enabled', $client->payment_status);
+        $this->assertNull($client->razorpay_order_id);
         $this->assertNull($client->plan_expires_at);
         $this->assertFalse($client->expiry_alert_sent);
         $this->assertNotSame('attacker_token', $client->wa_verify_token);
         $this->assertSame(24, strlen($client->wa_verify_token));
 
+        // Only Meta WhatsApp admin alert should be sent (no Razorpay API call)
+        Http::assertSentCount(1);
+        Http::assertSent(function ($request) {
+            $body = $request['text']['body'] ?? '';
+
+            return $request->url() === 'https://graph.facebook.com/v25.0/999888777/messages'
+                && $body === 'Naya client onboard hua hai: Karan Kart (919876543210) - Plan: pro';
+        });
+
         $response->assertOk()
-            ->assertSee('Complete Your Payment')
-            ->assertSee('999')
+            ->assertSee('Aapke account se autopay chalu ho gaya hai')
+            ->assertSee('Aapki store details successfully receive ho gayi hain. Verification ke baad aapka WhatsApp assistant jald hi activate kar diya jayega.')
+            ->assertDontSee('Razorpay')
+            ->assertDontSee('Pay Now')
             ->assertDontSee($client->wa_verify_token)
             ->assertDontSee('/api/webhook/whatsapp/' . $client->id)
             ->assertDontSee('/admin/');
+    }
+
+    public function test_verify_payment_route_is_removed(): void
+    {
+        $this->post('/onboarding/verify-payment', [])->assertNotFound();
     }
 
     public function test_onboarding_validation_errors_work(): void
