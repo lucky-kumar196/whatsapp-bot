@@ -40,7 +40,10 @@ class ClientOnboardingController extends Controller
         $keySecret = trim((string) config('services.razorpay.key_secret', ''));
 
         if ($keyId === '' || $keySecret === '') {
-            Log::error('Razorpay onboarding error: RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is missing.');
+            Log::error('Razorpay onboarding error: RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is missing.', [
+                'has_key_id' => $keyId !== '',
+                'has_key_secret' => $keySecret !== '',
+            ]);
 
             return redirect()
                 ->route('onboarding.create')
@@ -106,6 +109,9 @@ class ClientOnboardingController extends Controller
                 'client_id' => $client->id,
                 'status' => $response->status(),
                 'body' => $response->body(),
+                'amount' => $amount,
+                'currency' => 'INR',
+                'key_mode' => str_starts_with($keyId, 'rzp_live_') ? 'live' : (str_starts_with($keyId, 'rzp_test_') ? 'test' : 'unknown'),
             ]);
 
             $client->delete();
